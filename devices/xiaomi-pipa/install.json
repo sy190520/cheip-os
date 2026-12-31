@@ -1,0 +1,28 @@
+{
+  "_": "Install steps for the Xiaomi Pad 6 (pipa). U-Boot goes to boot_a, Cheip OS to userdata, both with fastboot. Android is replaced.",
+  "methods": {
+    "fastboot": {
+      "name": { "en": "Install to the internal memory (fastboot)" },
+      "summary": { "en": "Replaces Android. U-Boot in boot_a starts Cheip OS from the userdata partition." },
+      "requirements": {
+        "en": [
+          "A Xiaomi Pad 6 (pipa, model 23043RP34C/G/I), still on MIUI 14: do not update to HyperOS before unlocking",
+          "The bootloader unlocked with Mi Unlock (168 hour waiting period)",
+          "A USB data cable, fastboot and img2simg on the computer",
+          "The panel variant known (CSOT or Tianma): in Android run `adb shell grep -o 'msm_drm[^ ]*' /proc/cmdline`",
+          "u-boot-xiaomi-pipa.img, built from the U-Boot recipe on the Nura wiki",
+          "A backup: everything on the tablet is erased"
+        ]
+      },
+      "steps": [
+        { "title": { "en": "Start fastboot" }, "body": { "en": "With the tablet off, hold Volume Down + Power until the bootloader screen appears. Connect the USB cable." } },
+        { "title": { "en": "Use slot a" }, "body": { "en": "`fastboot --set-active=a`" } },
+        { "title": { "en": "Erase dtbo_a" }, "body": { "en": "`fastboot erase dtbo_a`. The vendor dtbo overlay does not apply on top of mainline." } },
+        { "title": { "en": "Write U-Boot to boot_a" }, "body": { "en": "`fastboot flash boot_a u-boot-xiaomi-pipa.img`. `fastboot boot` does not work on this bootloader: the image has to be flashed. Never run `pmbootstrap flasher flash_kernel`: it overwrites U-Boot and leaves the tablet unbootable." } },
+        { "title": { "en": "Write Cheip OS to userdata" }, "body": { "en": "Convert the image to a sparse image first: `img2simg xiaomi-pipa.img xiaomi-pipa.simg`, then `fastboot flash userdata xiaomi-pipa.simg`. U-Boot reads the kernel and initramfs from the root filesystem in userdata." } },
+        { "title": { "en": "Start Cheip OS" }, "body": { "en": "`fastboot reboot`. The first start takes longer while the root filesystem grows to fill userdata." } }
+      ],
+      "revert": { "en": "Flash a stock MIUI 14 fastboot ROM for pipa, or restore the GPT backups (fastboot flash partition:1..5 gpt_both1..5.bin) and reboot. Android on slot b is only left alone if it was kept there; this install replaces userdata." }
+    }
+  }
+}
