@@ -15,7 +15,7 @@ on:
         description: "Devices, separated by spaces"
         default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
   push:
-    branches: [zh-pipa-fix]
+    branches: [zh-pipa-build]
 
 permissions:
   contents: write
@@ -56,9 +56,6 @@ jobs:
 
   shell:
     needs: matrix
-    # repair run: the shell of run 52970452392 is already built and
-    # downloaded by the image job below
-    if: ${{ github.ref_name != 'zh-pipa-fix' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -118,9 +115,6 @@ jobs:
         with:
           name: port-shell-${{ env.ARCH }}
           path: prebuilt/
-          # the shell already built by run 52970452392 (with the zh translation)
-          run-id: 52970452392
-          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Version and the shell in the source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
