@@ -86,6 +86,11 @@ pub fn shortcut_glyph(id: &str) -> String {
 }
 
 pub fn shortcut_url(id: &str) -> Option<String> {
+    // only website shortcuts live in shortcuts.json: skip reading and parsing
+    // the file for every built-in app that is opened
+    if !id.starts_with("web:") {
+        return None;
+    }
     shortcuts().into_iter().find(|(i, _, _, _)| i == id).map(|(_, _, u, _)| u)
 }
 

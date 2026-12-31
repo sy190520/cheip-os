@@ -195,7 +195,10 @@ export component AppWindow inherits Window {
         // Lite hides it at once; on the GPU only once the window has fully grown
         // and is not being dragged or easing back from a drag
         visible: root.awake && !root.under-controls && !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001))) && !(DetoxG.active && !Shell.app-open);
-        cache-rendering-hint: root.controls-moving && !host.moving;
+        // While an app window opens or closes over it, the home is static:
+        // drawn once into a texture and moved/covers as one quad instead of
+        // tessellating every icon and label again on every frame (femtovg)
+        cache-rendering-hint: (root.controls-moving && !host.moving) || (host.moving && !root.dragging);
         // No scaling of the home while an app opens or closes: a scale that
         // changes every frame makes Skia rasterize every label and icon again
         // at a new size, on the CPU (open and close at about 5 fps, 0.4.93).
@@ -264,13 +267,25 @@ export component AppWindow inherits Window {
         width: Shell.from-size + (self.card-w - Shell.from-size) * self.t;
         property <length> from-h: Shell.from-h >= 0px ? Shell.from-h : Shell.from-size;
         height: self.from-h + (self.card-h - self.from-h) * self.t;
-        border-radius: (Shell.from-widget ? Shell.from-r : Shell.from-h >= 0px ? 20px : Shell.from-size * 0.4) * (1 - self.t) + 32px * min(1, self.dp * 4) * self.t;
+        // Corner radius: a rounded clip is an off-screen layer re-rendered on
+        // every frame of the move (a new texture per size on the GPU, plus a
+        // clear and a blit: the window covers most of the screen for the second
+        // half of the opening and the frames fell to 30-60 fps). When the
+        // window is not being dragged the radius already shrinks to zero as it
+        // grows; let it reach zero half way through, so the large half of the
+        // move is drawn directly with a plain scissor clip (no layer at all).
+        property <length> rad-base: Shell.from-widget ? Shell.from-r : Shell.from-h >= 0px ? 20px : Shell.from-size * 0.4;
+        property <bool> rounded: root.dragging || self.dp > 0.001;
+        property <length> radius: self.rounded
+            ? self.rad-base * (1 - self.t) + 32px * min(1, self.dp * 4) * self.t
+            : self.rad-base * max(0, 1 - self.t * 2);
+        border-radius: self.radius;
         // Under the quick settings a built-in app is skipped or cached like
         // the home. A Wayland app is left as it is: it is one texture, and
         // one that can change every frame (a video) would only refill a cache
         visible: root.awake && self.t > 0.002 && !(root.under-controls && !Shell.wl-app);
         cache-rendering-hint: root.controls-moving && !self.moving && !Shell.wl-app;
-        clip: true;
+        clip: self.radius > 0.25px;
         background: Theme.surface;
         // a widget is still there under its window: one fades into the other
         opacity: Shell.from-widget && !Theme.lite && !root.dragging ? min(1, self.t * 6) : 1;
@@ -297,7 +312,9 @@ export component AppWindow inherits Window {
                 width: min(parent.width, parent.height) * (Shell.from-widget ? 0.36 : 1 - 0.64 * parent.grown); height: self.width;
                 border-radius: self.width / 2;
                 background: Shell.app-has-picture ? transparent : Theme.primary-container;
-                clip: true;
+                // a picture is a square: it needs the round clip (a layer);
+                // a vector glyph fits the circle as it is, no layer per frame
+                clip: Shell.app-has-picture;
                 if !Shell.app-has-picture: Icon { d: Shell.app-glyph; size: parent.width * 0.5; tint: Theme.on-primary-container; }
                 if Shell.app-has-picture: Image { width: parent.width; height: parent.height; source: Shell.app-picture; image-fit: contain; }
             }

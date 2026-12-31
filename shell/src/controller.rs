@@ -2128,15 +2128,36 @@ pub fn add_demo_android(id: &str, name: &str) {
             d.push((id.to_string(), name.to_string()));
         }
     });
+    catalog_invalidate();
 }
 
 /// App Android finte per demo e screenshot
 pub fn set_demo_android(v: Vec<(String, String)>) {
     DEMO_ANDROID.with(|d| *d.borrow_mut() = v);
+    catalog_invalidate();
+}
+
+thread_local! {
+    /// Last catalog and when it was built: the scan (desktop files, icons,
+    /// Android packages) used to run again on every tap, in the event loop,
+    /// stalling the start of the opening animation
+    static CATALOG_CACHE: std::cell::RefCell<Option<(std::time::Instant, Vec<(String, String, bool, Option<PathBuf>)>)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn catalog_invalidate() {
+    CATALOG_CACHE.with(|c| *c.borrow_mut() = None);
 }
 
 /// Tutte le app: (id, nome, android, icona)
 pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
+    let hit = CATALOG_CACHE.with(|c| {
+        c.borrow().as_ref().and_then(|(t, v)| {
+            (t.elapsed() < std::time::Duration::from_millis(1000)).then(|| v.clone())
+        })
+    });
+    if let Some(v) = hit {
+        return v;
+    }
     let mut v: Vec<_> = SYSTEM_APPS
         .iter()
         .filter(|(id, _, _)| !removed(id))
@@ -2157,6 +2178,7 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
     for (id, name, _, icon) in crate::ctl_browser::shortcuts() {
         v.push((id, name, false, icon));
     }
+    CATALOG_CACHE.with(|c| *c.borrow_mut() = Some((std::time::Instant::now(), v.clone())));
     v
 }
 
@@ -2238,6 +2260,7 @@ pub fn push_apps(ui: &AppWindow, st: &State) {
 
 fn remove_demo_android(id: &str) {
     DEMO_ANDROID.with(|d| d.borrow_mut().retain(|(x, _)| x != id));
+    catalog_invalidate();
 }
 
 thread_local! {
