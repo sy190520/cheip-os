@@ -210,7 +210,11 @@ jobs:
               pmbootstrap -y install --zap --password "$PMOS_PASSWORD" $ADD || { tail -n 150 "$WORK/log.txt"; exit 1; }
               EXP=$(mktemp -d)
               pmbootstrap export "$EXP"
-              cp -L "$EXP/boot.img" "out/boot.img"
+              # UEFI / systemd-boot devices (xiaomi-pipa) have no boot.img: the
+              # secondary bootloader is U-Boot and the boot files live in the rootfs
+              if [ -e "$EXP/boot.img" ]; then
+                cp -L "$EXP/boot.img" "out/boot.img"
+              fi
               cp -L "$EXP/$PMDEV.img" "out/$DEV.img"
               ;;
           esac
@@ -232,9 +236,15 @@ jobs:
             echo "::notice::$DEV Odin package ($VER) in the release ports"
             exit 0
           fi
-          cp -L boot.img "$DEV-boot.img"
+          BOOT=""
+          if [ -s boot.img ]; then
+            cp -L boot.img "$DEV-boot.img"
+            BOOT="$DEV-boot.img"
+          else
+            echo "::notice::$DEV has no boot.img; uploading only the system image"
+          fi
           xz -T0 -6 -c "$(readlink -f "$DEV.img")" > "$DEV.img.xz"
-          sha256sum "$DEV-boot.img" "$DEV.img.xz" > "$DEV.sha256"
+          sha256sum $BOOT "$DEV.img.xz" > "$DEV.sha256"
           cat "$DEV.sha256"
           # their own pre-release "ports" (made above), always the latest images:
           # it does not wait for the version's release, the installer links stay the same
@@ -250,10 +260,11 @@ jobs:
               new = f"{dev}-{c['file'][:-3]}.gz"
               os.rename(os.path.join("chunks", c["file"]), new)
               c["file"] = new
-          m["boot"] = {"file": f"{dev}-boot.img", "size": os.path.getsize(f"{dev}-boot.img")}
+          if os.path.exists(f"{dev}-boot.img"):
+              m["boot"] = {"file": f"{dev}-boot.img", "size": os.path.getsize(f"{dev}-boot.img")}
           json.dump(m, open(f"{dev}-manifest.json", "w"), indent=1)
           PY
-          gh release upload ports "$DEV-boot.img" "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
+          gh release upload ports $BOOT "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
           # the manifest last: an installer never sees pieces that are not there yet
           gh release upload ports "$DEV-manifest.json" --clobber
           echo "::notice::$DEV images ($VER) in the release ports"
