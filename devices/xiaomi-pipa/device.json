@@ -1,0 +1,35 @@
+{
+  "name": "Xiaomi Pad 6",
+  "codename": "xiaomi-pipa",
+  "arch": "aarch64",
+  "soc": "Snapdragon 870 (SM8250-AC)",
+  "ram": "6 GB or more",
+  "pmos_device": "xiaomi-pipa",
+  "status": "port",
+  "maintainer": "sy190520",
+  "works": [
+    "storage",
+    "usb",
+    "display",
+    "touch",
+    "gpu",
+    "backlight",
+    "battery",
+    "charging",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "buttons",
+    "stylus",
+    "sensors",
+    "camera-flash",
+    "fde"
+  ],
+  "missing": [
+    "camera",
+    "suspend",
+    "nfc"
+  ],
+  "install": "fastboot",
+  "notes": "11 inch 2880x1800 144Hz IPS LCD tablet, no cellular modem. Two panel variants (CSOT and Tianma): the panel + touch DTB differs, pick the one from `adb shell grep -o 'msm_drm[^ ]*' /proc/cmdline` before flashing (CSOT: qcom,mdss_dsi_m82_42_02_0b_dual_dphy_video, Tianma: qcom,mdss_dsi_m82_36_02_0a_dual_dphy_video). Uses U-Boot as second bootloader (not lk2nd): U-Boot goes to boot_a, Cheip OS to userdata. Never run `pmbootstrap flasher flash_kernel` (it overwrites U-Boot). Skeleton made 2026-12-31 from pmaports linux-xiaomi-pipa 7.2.4 + device-xiaomi-pipa 11 + firmware-xiaomi-pipa 3, following devices/xiaomi-sky and devices/google-sunfish. Not flashed on a tablet yet: works/missing are what the close-to-mainline kernel supports per the Nura/pmOS device page, to be re-checked on Cheip OS after the first boot."
+}
