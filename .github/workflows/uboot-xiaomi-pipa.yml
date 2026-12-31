@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   uboot:
@@ -79,3 +79,15 @@ jobs:
             u-boot-xiaomi-pipa.img.sha256
           if-no-files-found: error
           retention-days: 30
+      # Artifacts need a GitHub login to download; the release does not.
+      - name: Put it in the ports release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          gh release view ports >/dev/null 2>&1 || \
+            gh release create ports --prerelease --target main \
+              --title "Port images (testing)" \
+              --notes "Images of the ported devices for their porters to try."
+          gh release upload ports u-boot-xiaomi-pipa.img u-boot-xiaomi-pipa.img.sha256 --clobber
+          sha256sum u-boot-xiaomi-pipa.img
