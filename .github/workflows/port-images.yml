@@ -15,10 +15,11 @@ on:
         description: "Devices, separated by spaces"
         default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
   push:
-    branches: [zh-pipa-build]
+    branches: [zh-pipa-fix]
 
 permissions:
   contents: write
+  actions: read
 
 env:
   CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
@@ -55,6 +56,9 @@ jobs:
 
   shell:
     needs: matrix
+    # repair run: the shell of run 52970452392 is already built and
+    # downloaded by the image job below
+    if: ${{ github.ref_name != 'zh-pipa-fix' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -95,6 +99,7 @@ jobs:
 
   image:
     needs: [matrix, shell]
+    if: ${{ !cancelled() && needs.matrix.result == 'success' && (needs.shell.result == 'success' || needs.shell.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -113,6 +118,9 @@ jobs:
         with:
           name: port-shell-${{ env.ARCH }}
           path: prebuilt/
+          # the shell already built by run 52970452392 (with the zh translation)
+          run-id: 52970452392
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Version and the shell in the source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -266,7 +274,22 @@ jobs:
               m["boot"] = {"file": f"{dev}-boot.img", "size": os.path.getsize(f"{dev}-boot.img")}
           json.dump(m, open(f"{dev}-manifest.json", "w"), indent=1)
           PY
-          gh release upload ports $BOOT "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
+          # upload piece by piece, trying again what the API refuses once
+          # (a failed batch used to leave the release half updated)
+          upload() {
+            for f in "$@"; do
+              ok=0
+              for i in 1 2 3 4 5 6 7 8; do
+                if gh release upload ports "$f" --clobber; then ok=1; break; fi
+                echo "::warning::upload of $f failed (try $i), waiting"
+                sleep $((i * 10))
+              done
+              [ "$ok" = 1 ] || { echo "::error::could not upload $f"; return 1; }
+              sleep 2
+            done
+          }
+          upload $BOOT "$DEV.img.xz" "$DEV.sha256" "$DEV.version"
+          upload $DEV-[0-9][0-9][0-9][0-9].gz
           # the manifest last: an installer never sees pieces that are not there yet
-          gh release upload ports "$DEV-manifest.json" --clobber
+          upload "$DEV-manifest.json"
           echo "::notice::$DEV images ($VER) in the release ports"
