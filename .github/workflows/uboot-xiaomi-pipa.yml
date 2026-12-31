@@ -60,14 +60,15 @@ jobs:
       - name: Pack the Android boot image
         run: |
           set -eux
+          # the ubuntu runner has no mkbootimg (no Android SDK build-tools):
+          # use the AOSP one, the same code Alpine's android-tools packages
           MK="$(command -v mkbootimg || true)"
           if [ -z "$MK" ]; then
-            MK="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" \
-              -type f -name mkbootimg 2>/dev/null | sort -V | tail -n 1 || true)"
+            git clone --depth 1 https://github.com/LineageOS/android_system_tools_mkbootimg.git mkbootimg-src
+            MK="python3 mkbootimg-src/mkbootimg.py"
           fi
-          test -n "$MK"
           echo "mkbootimg: $MK"
-          "$MK" --kernel u-boot/u-boot-xiaomi-pipa.bin -o u-boot-xiaomi-pipa.img
+          $MK --kernel u-boot/u-boot-xiaomi-pipa.bin -o u-boot-xiaomi-pipa.img
           ls -la u-boot-xiaomi-pipa.img
           sha256sum u-boot-xiaomi-pipa.img | tee u-boot-xiaomi-pipa.img.sha256
       - uses: actions/upload-artifact@v4
