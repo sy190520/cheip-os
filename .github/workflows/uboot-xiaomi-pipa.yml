@@ -1,0 +1,80 @@
+# Builds the U-Boot secondary bootloader for the Xiaomi Pad 6 (pipa), the
+# image the Cheip OS installer flashes to boot_a before the system image goes
+# to userdata. Follows the postmarketOS wiki guide for xiaomi-pipa:
+#   https://wiki.postmarketos.org/wiki/Xiaomi_Pad_6_(xiaomi-pipa)
+#
+# This workflow lives only in sy190520's fork (branch main): it produces a
+# file, not something that goes into a device folder of the Cheip OS repo.
+# Run: Actions -> U-Boot for xiaomi-pipa -> Run workflow -> download the
+# artifact u-boot-xiaomi-pipa (u-boot-xiaomi-pipa.img + sha256).
+name: U-Boot for xiaomi-pipa
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uboot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bison flex libssl-dev \
+            libgnutls28-dev swig python3-dev python3-pyelftools \
+            device-tree-compiler gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu uuid-dev zlib1g-dev
+      - name: Build U-Boot
+        run: |
+          set -eux
+          git clone --depth 1 https://source.denx.de/u-boot/u-boot.git
+          cd u-boot
+          git log -1 --format='U-Boot %H %ad %s' --date=iso
+          test -f arch/arm/dts/qcom/sm8250-xiaomi-pipa.dts || \
+            test -f dts/upstream/src/arm64/qcom/sm8250-xiaomi-pipa.dts
+
+          # preboot: map the userdata partition through blkmap so U-Boot's
+          # bootflow scan finds the boot files of the system image there.
+          sed -i 's/^preboot=.*$/preboot=scsi scan; part start scsi 0 userdata userdata_start; part size scsi 0 userdata userdata_size; blkmap create root; blkmap map root 0 0x${userdata_size} linear scsi 0 0x${userdata_start}/' board/qualcomm/qcom-phone.env
+          grep '^preboot=' board/qualcomm/qcom-phone.env
+
+          make qcom_defconfig
+          # qcom-phone.config is the phone fragment (console record, buttons,
+          # env file with the preboot line above, fastboot OEM commands)
+          scripts/kconfig/merge_config.sh -m .config board/qualcomm/qcom-phone.config
+          make olddefconfig
+          ./scripts/config --enable CONFIG_BLKMAP --enable CONFIG_CMD_BLKMAP
+          ./scripts/config --set-str CONFIG_DEFAULT_DEVICE_TREE "qcom/sm8250-xiaomi-pipa"
+          make olddefconfig
+          grep -E 'CONFIG_BLKMAP=|CONFIG_CMD_BLKMAP=|CONFIG_DEFAULT_DEVICE_TREE=|CONFIG_ENV_DEFAULT_ENV_TEXT_FILE=|CONFIG_CONSOLE_RECORD=' .config
+
+          CROSS_COMPILE=aarch64-linux-gnu- make -j"$(nproc)"
+          ls -la u-boot-nodtb.bin u-boot.dtb
+          gzip -9 -c u-boot-nodtb.bin > u-boot-nodtb.bin.gz
+          cat u-boot-nodtb.bin.gz u-boot.dtb > u-boot-xiaomi-pipa.bin
+          ls -la u-boot-xiaomi-pipa.bin
+      - name: Pack the Android boot image
+        run: |
+          set -eux
+          MK="$(command -v mkbootimg || true)"
+          if [ -z "$MK" ]; then
+            MK="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" \
+              -type f -name mkbootimg 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          test -n "$MK"
+          echo "mkbootimg: $MK"
+          "$MK" --kernel u-boot/u-boot-xiaomi-pipa.bin -o u-boot-xiaomi-pipa.img
+          ls -la u-boot-xiaomi-pipa.img
+          sha256sum u-boot-xiaomi-pipa.img | tee u-boot-xiaomi-pipa.img.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: u-boot-xiaomi-pipa
+          path: |
+            u-boot-xiaomi-pipa.img
+            u-boot-xiaomi-pipa.img.sha256
+          if-no-files-found: error
+          retention-days: 30
