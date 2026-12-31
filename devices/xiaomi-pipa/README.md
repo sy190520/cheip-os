@@ -80,10 +80,22 @@ again after copying.
 
 ## Build in the cloud (no local toolchain)
 
-In the fork: Actions -> **Port images** -> Run workflow -> devices:
-`xiaomi-pipa`. It builds the shell, the three packages above, installs
-(`pmbootstrap install --zap`), and uploads `xiaomi-pipa-boot.img` and
-`xiaomi-pipa.img.xz` to the `ports` release.
+In the fork `sy190520/cheip-os` (Actions enabled):
+
+1. **U-Boot for xiaomi-pipa** (branch `main`) -> Run workflow. Builds
+   upstream U-Boot with the qcom-phone config (blkmap preboot, `qcom/sm8250-xiaomi-pipa`),
+   packs it with `mkbootimg` and uploads the artifact `u-boot-xiaomi-pipa`
+   (`u-boot-xiaomi-pipa.img` + `.sha256`). That workflow lives only in the fork.
+2. **Port images** -> Run workflow -> branch **`pipa-build`**, devices:
+   `xiaomi-pipa`. `pipa-build` is `xiaomi-pipa` plus one fork-only workflow tweak
+   (no `boot.img` for UEFI / systemd-boot devices; only `xiaomi-pipa.img.xz` is
+   uploaded, to the fork's `ports` release).
+3. Flash: `u-boot-xiaomi-pipa.img` to `boot_a`, `xiaomi-pipa.img` (sparse) to
+   `userdata`.
+
+`build.sh` picks the kernel variant `csot` by default; set `PIPA_PANEL=tianma`
+in a hand build when the tablet has the Tianma panel. In CI the variant is
+fixed at build time, so a Tianma pad needs a job with that variable set.
 
 ## Notes
 
