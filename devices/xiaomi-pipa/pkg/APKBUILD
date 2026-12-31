@@ -14,11 +14,13 @@ install="$pkgname.post-install"
 source="
 	serial-shell.start
 	shell.env
+	gpu-perf.start
 "
 
 package() {
 	install -Dm755 "$srcdir"/serial-shell.start "$pkgdir"/etc/local.d/serial-shell.start
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm755 "$srcdir"/gpu-perf.start "$pkgdir"/etc/local.d/gpu-perf.start
 	# marker: the serial shell only runs while this file exists
 	mkdir -p "$pkgdir"/var/lib/cheip
 	touch "$pkgdir"/var/lib/cheip/serial-shell

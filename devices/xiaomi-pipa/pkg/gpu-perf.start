@@ -1,0 +1,10 @@
+#!/bin/sh
+# Xiaomi Pad 6 (pipa): the Adreno 650 stays at 305 MHz for most of the shell's
+# frames under simple_ondemand and the UI then misses its frame budget
+# (12-13 ms per frame instead of ~10 ms). Lift the frequency floor to the top
+# OPP (670 MHz) at boot: measured 9.8 ms per frame at 1800x2880.
+G=/sys/class/devfreq/3d00000.gpu
+i=0
+while [ ! -w "$G/min_freq" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+[ -w "$G/min_freq" ] && echo 670000000 > "$G/min_freq"
+exit 0
