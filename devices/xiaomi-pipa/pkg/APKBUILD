@@ -1,0 +1,27 @@
+# Cheip OS: Xiaomi Pad 6 (xiaomi-pipa) device fixes
+pkgname=cheip-device-xiaomi-pipa
+pkgver=0.1
+pkgrel=0
+pkgdesc="Cheip OS: Xiaomi Pad 6 (xiaomi-pipa) device fixes"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+# openrc first: apk installs in this order, and the post-install needs
+# rc-update to switch the local service on
+depends="openrc cheip-shell postmarketos-ui-cheip"
+options="!check"
+install="$pkgname.post-install"
+source="
+	serial-shell.start
+	shell.env
+"
+
+package() {
+	install -Dm755 "$srcdir"/serial-shell.start "$pkgdir"/etc/local.d/serial-shell.start
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# marker: the serial shell only runs while this file exists
+	mkdir -p "$pkgdir"/var/lib/cheip
+	touch "$pkgdir"/var/lib/cheip/serial-shell
+}
+
+sha512sums="SKIP"
