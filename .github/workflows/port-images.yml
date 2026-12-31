@@ -14,6 +14,8 @@ on:
       devices:
         description: "Devices, separated by spaces"
         default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+  push:
+    branches: [zh-pipa-build]
 
 permissions:
   contents: write
@@ -33,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: m
         env:
-          DEVS: ${{ inputs.devices }}
+          DEVS: ${{ inputs.devices || 'xiaomi-pipa' }}
         run: |
           # only plain codenames
           list=$(printf '%s\n' $DEVS | grep -E '^[a-z0-9-]+$' | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
